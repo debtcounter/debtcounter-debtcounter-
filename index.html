@@ -50,54 +50,6 @@
     const addInput = document.getElementById("addDebt");
     const removeInput = document.getElementById("removeDebt");
 
-    const canvas = document.getElementById("confettiCanvas");
-    const ctx = canvas.getContext("2d");
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-
-    let particles = [];
-    function randomRange(min, max){ return Math.random()*(max-min)+min; }
-
-    function createParticles(x, y, type="green"){
-      for(let i=0;i<80;i++){
-        let color;
-        if(type==="green"){
-          color = Math.random() < 0.8 
-            ? `hsl(${120 + Math.random()*40}, 70%, 50%)`
-            : "gold";
-        } else {
-            color = Math.random() < 0.8 ? `hsl(${0 + Math.random()*30}, 70%, 50%)`
-                  : "red";
-        }
-        particles.push({
-          x: x, y: y,
-          vx: randomRange(-2,2),
-          vy: randomRange(-5,-1),
-          size: randomRange(5,10),
-          color: color,
-          life: 100
-        });
-      }
-    }
-
-    function animateParticles(){
-      ctx.clearRect(0,0,canvas.width,canvas.height);
-      for(let i=particles.length-1;i>=0;i--){
-        let p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += 0.1;
-        p.life--;
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x,p.y,p.size/2,0,Math.PI*2);
-        ctx.fill();
-        if(p.life<=0) particles.splice(i,1);
-      }
-      requestAnimationFrame(animateParticles);
-    }
-    animateParticles();
-
     let lastDebt = null;
 
     onSnapshot(debtDoc, (docSnap)=>{

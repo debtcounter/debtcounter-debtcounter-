@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Debt Counter</title>
+  <style>
+    body { font-family: sans-serif; text-align: center; margin-top: 50px; }
+    canvas { position: absolute; pointer-events: none; top: 0; left: 0; }
+  </style>
+</head>
+<body>
+  <h1>Debt Counter</h1>
+  
+  <div>
+    <label>Add Debt: </label>
+    <input type="number" id="addDebt" step="0.01" />
+    <button id="addBtn">Add Debt</button>
+  </div>
+  
+  <div>
+    <label>Remove Debt: </label>
+    <input type="number" id="removeDebt" step="0.01" />
+    <button id="removeBtn">Remove Debt</button>
+  </div>
+  
+  <h2>Total Debt: $<span id="totalDebt">0.00</span></h2>
+  
+  <canvas id="confettiCanvas"></canvas>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-app.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-firestore.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-analytics.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD3OAxgiMTj8WnR8ixyZ2L_k8xsCEeXn3c",
+      authDomain: "debtcou.firebaseapp.com",
+      projectId: "debtcou",
+      storageBucket: "debtcou.firebasestorage.app",
+      messagingSenderId: "198571976495",
+      appId: "1:198571976495:web:105cfaf7cb2cd858c463da",
+      measurementId: "G-6W84H6DNE0"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const analytics = getAnalytics(app);
+    const db = getFirestore(app);
+    const debtDoc = doc(db, "debts", "globalDebt");
+
+    const totalDebtEl = document.getElementById("totalDebt");
+    const addInput = document.getElementById("addDebt");
+    const removeInput = document.getElementById("removeDebt");
+
+    const canvas = document.getElementById("confettiCanvas");
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let particles = [];
+    function randomRange(min, max){ return Math.random()*(max-min)+min; }
+
+    function createParticles(x, y, type="green"){
+      for(let i=0;i<80;i++){
+        let color;
+        if(type==="green"){
+          color = Math.random() < 0.8 
+            ? `hsl(${120 + Math.random()*40}, 70%, 50%)`
+            : "gold";
+        } else {
+            color = Math.random() < 0.8 ? `hsl(${0 + Math.random()*30}, 70%, 50%)`
+                  : "red";
+        }
+        particles.push({
+          x: x, y: y,
+          vx: randomRange(-2,2),
+          vy: randomRange(-5,-1),
+          size: randomRange(5,10),
+          color: color,
+          life: 100
+        });
+      }
+    }
+
+    function animateParticles(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      for(let i=particles.length-1;i>=0;i--){
+        let p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.1;
+        p.life--;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,p.size/2,0,Math.PI*2);
+        ctx.fill();
+        if(p.life<=0) particles.splice(i,1);
+      }
+      requestAnimationFrame(animateParticles);
+    }
+    animateParticles();
+
+    let lastDebt = null;
+
+    onSnapshot(debtDoc, (docSnap)=>{
+      if(docSnap.exists()){
+        const newDebt = docSnap.data().amount.toFixed(2);
+        totalDebtEl.textContent = newDebt;
+
+        if(lastDebt!==null){
+          const rect = totalDebtEl.getBoundingClientRect();
+          const x = rect.left + rect.width/2;
+          const y = rect.top + rect.height/2;
+
+          if(newDebt>lastDebt) createParticles(x,y,"green");
+          if(newDebt<lastDebt) createParticles(x,y,"red");
+        }
+
+        lastDebt = newDebt;
+      } else {
+        setDoc(debtDoc,{amount:0.00});
+      }
+    });
+
+    addBtn.addEventListener("click", async ()=>{
+      const value = parseFloat(addInput.value);
+      if(isNaN(value)) return;
+      try{
+        const docSnap = await getDoc(debtDoc);
+        let current = docSnap.exists()? docSnap.data().amount : 0;
+        await setDoc(debtDoc,{amount: current + value},{merge:true});
+        addInput.value = "";
+      }catch(err){console.error(err);}
+    });
+
+    removeBtn.addEventListener("click", async ()=>{
+      const value = parseFloat(removeInput.value);
+      if(isNaN(value)) return;
+      try{
+        const docSnap = await getDoc(debtDoc);
+        let current = docSnap.exists()? docSnap.data().amount : 0;
+        let newDebt = current - value;
+        if(newDebt<0) newDebt=0;
+        await setDoc(debtDoc,{amount:newDebt},{merge:true});
+        removeInput.value="";
+      }catch(err){console.error(err);}
+    });
+  </script>
+</body>
+</html>
